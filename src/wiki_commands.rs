@@ -15,6 +15,7 @@ use crate::{Context, Error};
 #[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub enum WikiError {
+    BadStatusCode(String),
     ReqwestError(Box<reqwest::Error>),
     SendMessageFailed(Box<serenity::Error>),
     UrlParseError(url::ParseError),
@@ -24,6 +25,9 @@ pub enum WikiError {
 impl fmt::Display for WikiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::BadStatusCode(status) => f.write_str(&format!(
+                "Received HTTP status code {status} while accessing wiki."
+            )),
             Self::ReqwestError(error) => {
                 if let Some(source) = error.source() {
                     write!(f, "Error retrieving wiki page: {error}: {source}")
@@ -316,6 +320,10 @@ async fn get_mediawiki_page(name: &str) -> Result<Parse, WikiError> {
     let user_agent = std::env::var("USER_AGENT").unwrap_or_else(|_| "Rhobot".to_string());
     let client = reqwest::Client::builder().user_agent(user_agent).build()?;
     let response = client.get(url).send().await?;
+    match response.status() {
+        reqwest::StatusCode::OK => (),
+        _ => return Err(WikiError::BadStatusCode(response.status().to_string())),
+    }
     let page: PageResponse = response.json().await?;
     match page {
         PageResponse::Ok(page_response) => Ok(page_response.parse),
@@ -348,6 +356,10 @@ pub async fn opensearch_mediawiki(name: &str) -> Result<Vec<String>, WikiError> 
     let user_agent = std::env::var("USER_AGENT").unwrap_or_else(|_| "Rhobot".to_string());
     let client = reqwest::Client::builder().user_agent(user_agent).build()?;
     let response = client.get(url).send().await?;
+    match response.status() {
+        reqwest::StatusCode::OK => (),
+        _ => return Err(WikiError::BadStatusCode(response.status().to_string())),
+    }
     let json: WikiData = response.json().await?;
     if json.titles.is_empty() {
         return Ok(vec![]);

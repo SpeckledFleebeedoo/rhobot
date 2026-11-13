@@ -3,7 +3,7 @@ use chrono_tz::Europe::Prague;
 
 use crate::{Context, Error};
 
-/// Shows the time left until the 2.0 anniversary.
+/// Shows the time left until the Space Age anniversary.
 #[allow(clippy::unused_async)]
 #[poise::command(
     slash_command,
@@ -23,6 +23,7 @@ fn time_left_message() -> String {
     if time_to_anniversary.num_seconds() <= 0 {
         time_to_anniversary = time_until_anniversary(now.year() + 1);
     }
+    let anniversary_number = anniversary_number(now.year());
     let days = time_to_anniversary.num_days();
     let hours = (time_to_anniversary - TimeDelta::days(days)).num_hours();
     let minutes =
@@ -33,7 +34,7 @@ fn time_left_message() -> String {
         - TimeDelta::minutes(minutes))
     .num_seconds();
     format!(
-        "Space Age anniversary is in {days} days, {hours} hours, {minutes} minutes and {seconds} seconds!"
+        "Space Age turns {anniversary_number} is in {days} days, {hours} hours, {minutes} minutes and {seconds} seconds!"
     )
 }
 
@@ -44,4 +45,13 @@ pub fn time_until_anniversary(year: i32) -> chrono::TimeDelta {
         .from_local_datetime(&NaiveDateTime::new(anniversary_date, anniversary_time))
         .unwrap();
     prague_anniversary_datetime.with_timezone(&Utc) - Utc::now()
+}
+
+fn anniversary_number(year: i32) -> i32 {
+    let delta = time_until_anniversary(year);
+    if delta < TimeDelta::zero() {
+        year - 2024 + 1
+    } else {
+        year - 2024
+    }
 }

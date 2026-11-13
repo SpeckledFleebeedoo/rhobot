@@ -22,6 +22,20 @@ pub fn init_logging() -> WorkerGuard {
         .expect("Failed to initialize log file");
     let (non_blocking_writer, guard) = tracing_appender::non_blocking(file_appender);
 
+    let log_env_str = std::env::var("RUST_LOG").unwrap_or_else(|_| String::from("ERROR"));
+    let stdout_log_level = match log_env_str.as_str() {
+        "OFF" => LevelFilter::OFF,
+        "TRACE" => LevelFilter::TRACE,
+        "DEBUG" => LevelFilter::DEBUG,
+        "INFO" => LevelFilter::INFO,
+        "WARN" => LevelFilter::WARN,
+        "ERROR" => LevelFilter::ERROR,
+        _ => {
+            println!("Unknown logging level '{log_env_str}' set in RUST_LOG.\nUse OFF, TRACE, DEBUG, INFO, WARN or ERROR.\nDefaulting to ERROR.");
+            LevelFilter::ERROR
+        },
+    };
+    
     tracing_subscriber::registry()
         .with(
             // Log to file
@@ -32,7 +46,7 @@ pub fn init_logging() -> WorkerGuard {
         )
         .with(
             // Log to STDOUT
-            tracing_subscriber::fmt::layer().with_filter(LevelFilter::WARN),
+            tracing_subscriber::fmt::layer().with_filter(stdout_log_level),
         )
         .init();
 

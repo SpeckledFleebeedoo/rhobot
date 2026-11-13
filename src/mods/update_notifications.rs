@@ -438,7 +438,6 @@ pub struct ModCacheEntry {
     pub name: String,
     pub title: String,
     pub author: String,
-    pub factorio_version: String,
 }
 
 pub async fn update_mod_cache(

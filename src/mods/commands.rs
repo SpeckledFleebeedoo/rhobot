@@ -183,7 +183,7 @@ pub async fn autocomplete_modname<'a>(
             title_starts_with_names.push(f.name.clone());
             let title = f.title.truncate_for_embed(100 - 4 - f.author.len());
             AutocompleteChoice::new(
-                "[".to_owned() + &f.factorio_version + "] " + &title + " by " + &f.author,
+                title + " by " + &f.author,
                 "*".to_owned() + &f.name,
             )
         })
@@ -206,7 +206,7 @@ pub async fn autocomplete_modname<'a>(
             title_contains_names.push(f.name.clone());
             let title = f.title.clone().truncate_for_embed(100 - 4 - f.author.len());
             AutocompleteChoice::new(
-                "[".to_owned() + &f.factorio_version + "] " + &title + " by " + &f.author,
+                title + " by " + &f.author,
                 "*".to_owned() + &f.name,
             )
         })
@@ -219,7 +219,7 @@ pub async fn autocomplete_modname<'a>(
 
     let autocomplete_slots_remaining = 25 - choices.len();
 
-    let mut name_contains = modcache
+    let mut author_name_contains = modcache
         .iter()
         .filter(|f| {
             !(title_starts_with_names.contains(&f.name))
@@ -230,12 +230,12 @@ pub async fn autocomplete_modname<'a>(
         .map(|f| {
             let title = f.title.clone().truncate_for_embed(100 - 4 - f.author.len());
             AutocompleteChoice::new(
-                "[".to_owned() + &f.factorio_version + "] " + &title + " by " + &f.author,
+                title + " by " + &f.author,
                 "*".to_owned() + &f.name,
             )
         })
         .collect::<Vec<AutocompleteChoice>>();
-    choices.append(&mut name_contains);
+    choices.append(&mut author_name_contains);
 
     serenity::CreateAutocompleteResponse::new().set_choices(choices)
 }

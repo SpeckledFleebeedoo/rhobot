@@ -511,12 +511,11 @@ pub async fn get_mod_count(db: &Pool<Sqlite>) -> Result<i32, DatabaseError> {
 pub async fn create_mods_cache(db: &Pool<Sqlite>) -> Result<Vec<ModCacheEntry>, DatabaseError> {
     let mod_cache = sqlx::query!(
         r#"
-        SELECT name, title, owner, downloads_count, factorio_version 
+        SELECT name, title, owner, factorio_version 
         FROM mods 
-        WHERE (factorio_version = $1 OR factorio_version = $2) 
-        ORDER BY downloads_count DESC"#,
-        "2.0",
-        "2.1"
+        WHERE factorio_version = 2.1
+        ORDER BY downloads_count DESC
+        "#
     )
     .fetch_all(db)
     .await?
@@ -526,7 +525,6 @@ pub async fn create_mods_cache(db: &Pool<Sqlite>) -> Result<Vec<ModCacheEntry>, 
             name: rec.name.clone(),
             title: rec.title.clone().unwrap_or_default(), // Default if mod has no name (title)
             author: rec.owner.clone(),
-            factorio_version: rec.factorio_version.clone().unwrap(), // Unwrap should be safe due to filters in sql query
         }
     })
     .collect::<Vec<ModCacheEntry>>();

@@ -31,11 +31,13 @@ pub fn init_logging() -> WorkerGuard {
         "WARN" => LevelFilter::WARN,
         "ERROR" => LevelFilter::ERROR,
         _ => {
-            println!("Unknown logging level '{log_env_str}' set in RUST_LOG.\nUse OFF, TRACE, DEBUG, INFO, WARN or ERROR.\nDefaulting to ERROR.");
+            println!(
+                "Unknown logging level '{log_env_str}' set in RUST_LOG.\nUse OFF, TRACE, DEBUG, INFO, WARN or ERROR.\nDefaulting to ERROR."
+            );
             LevelFilter::ERROR
-        },
+        }
     };
-    
+
     tracing_subscriber::registry()
         .with(
             // Log to file

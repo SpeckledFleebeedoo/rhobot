@@ -118,7 +118,9 @@ pub async fn run_inline_commands(
             .content("Response updated");
         ctx.send(builder).await?;
         Ok(())
-    } else { on_message(ctx.serenity_context().clone(), &msg, &data, Some(ctx)).await }
+    } else {
+        on_message(ctx.serenity_context().clone(), &msg, &data, Some(ctx)).await
+    }
 }
 
 pub async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {

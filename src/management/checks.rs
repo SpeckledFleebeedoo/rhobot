@@ -7,26 +7,35 @@ use crate::{Context, Data, Error, database, management::ManagementError};
 #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
 pub async fn is_mod(ctx: poise::Context<'_, Data, Error>) -> Result<bool, Error> {
     let Some(member) = &ctx.author_member().await else {
-            info!("Mod check failed: Member not found");
-            return Ok(false);
-        };
+        info!("Mod check failed: Member not found");
+        return Ok(false);
+    };
     let Some(guild) = ctx.partial_guild().await else {
         info!("Mod check failed: Guild not found");
         return Ok(false);
     };
     let Some(channel_base) = &ctx.channel().await else {
-        return Ok(false)
+        return Ok(false);
     };
     let user_permissions = match channel_base {
-        serenity::Channel::GuildViewable(guild_channel) => guild.user_permissions_in(guild_channel, member),
-        serenity::Channel::GuildObfuscated(obfuscated_channel) => guild.user_permissions_in(obfuscated_channel, member),
-        serenity::Channel::GuildThread(guild_thread) => {
-            guild.user_permissions_in(&guild_thread.parent_id.to_guild_channel(ctx, Some(guild.id)).await.unwrap(), member)
-        },
+        serenity::Channel::GuildViewable(guild_channel) => {
+            guild.user_permissions_in(guild_channel, member)
+        }
+        serenity::Channel::GuildObfuscated(obfuscated_channel) => {
+            guild.user_permissions_in(obfuscated_channel, member)
+        }
+        serenity::Channel::GuildThread(guild_thread) => guild.user_permissions_in(
+            &guild_thread
+                .parent_id
+                .to_guild_channel(ctx, Some(guild.id))
+                .await
+                .unwrap(),
+            member,
+        ),
         _ => {
             info!("Mod check failed: Not in guild channel");
-            return Ok(false)
-        },
+            return Ok(false);
+        }
     };
     if user_permissions.contains(serenity::Permissions::ADMINISTRATOR) {
         info!("Mod check succeeded: User has admin permissions");

@@ -736,8 +736,7 @@ pub async fn export_faqs(ctx: Context<'_>) -> Result<(), Error> {
         format!(
             "FAQ_dump_{}_{}.json",
             server_id,
-            ctx.created_at()
-                .to_rfc3339()
+            ctx.created_at().to_rfc3339()
         ),
     );
     let builder = CreateReply::default()

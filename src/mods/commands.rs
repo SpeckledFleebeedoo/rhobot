@@ -182,10 +182,7 @@ pub async fn autocomplete_modname<'a>(
         .map(|f| {
             title_starts_with_names.push(f.name.clone());
             let title = f.title.truncate_for_embed(100 - 4 - f.author.len());
-            AutocompleteChoice::new(
-                title + " by " + &f.author,
-                "*".to_owned() + &f.name,
-            )
+            AutocompleteChoice::new(title + " by " + &f.author, "*".to_owned() + &f.name)
         })
         .collect::<Vec<AutocompleteChoice>>();
     if choices.len() >= 25 {
@@ -205,10 +202,7 @@ pub async fn autocomplete_modname<'a>(
         .map(|f| {
             title_contains_names.push(f.name.clone());
             let title = f.title.clone().truncate_for_embed(100 - 4 - f.author.len());
-            AutocompleteChoice::new(
-                title + " by " + &f.author,
-                "*".to_owned() + &f.name,
-            )
+            AutocompleteChoice::new(title + " by " + &f.author, "*".to_owned() + &f.name)
         })
         .collect::<Vec<AutocompleteChoice>>();
 

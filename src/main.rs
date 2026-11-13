@@ -16,7 +16,7 @@ mod mods;
 mod wiki_commands;
 
 use dashmap::DashMap;
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use poise::serenity_prelude as serenity;
 use std::{
     env::var,

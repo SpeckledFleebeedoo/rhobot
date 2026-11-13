@@ -670,7 +670,7 @@ pub async fn drop_faqs(ctx: Context<'_>) -> Result<(), Error> {
                 format!(
                     "FAQ_dump_{}_{}.json",
                     server_id,
-                    ctx.created_at().timestamp()
+                    ctx.created_at().unix_timestamp()
                 ),
             );
             let builder = CreateReply::default()
@@ -737,7 +737,7 @@ pub async fn export_faqs(ctx: Context<'_>) -> Result<(), Error> {
             "FAQ_dump_{}_{}.json",
             server_id,
             ctx.created_at()
-                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+                .to_rfc3339()
         ),
     );
     let builder = CreateReply::default()

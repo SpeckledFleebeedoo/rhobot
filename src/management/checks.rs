@@ -1,33 +1,54 @@
 use poise::serenity_prelude as serenity;
 use sqlx::{Pool, Sqlite};
+use tracing::info;
 
 use crate::{Context, Data, Error, database, management::ManagementError};
 
 #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
 pub async fn is_mod(ctx: poise::Context<'_, Data, Error>) -> Result<bool, Error> {
-    let Some(serenity::Channel::Guild(channel)) = &ctx.channel().await else {
-        return Ok(false);
-    };
     let Some(member) = &ctx.author_member().await else {
-        return Ok(false);
-    };
+            info!("Mod check failed: Member not found");
+            return Ok(false);
+        };
     let Some(guild) = ctx.partial_guild().await else {
+        info!("Mod check failed: Guild not found");
         return Ok(false);
     };
-    let user_permissions = guild.user_permissions_in(channel, member);
+    let Some(channel_base) = &ctx.channel().await else {
+        return Ok(false)
+    };
+    let user_permissions = match channel_base {
+        serenity::Channel::GuildViewable(guild_channel) => guild.user_permissions_in(guild_channel, member),
+        serenity::Channel::GuildObfuscated(obfuscated_channel) => guild.user_permissions_in(obfuscated_channel, member),
+        serenity::Channel::GuildThread(guild_thread) => {
+            guild.user_permissions_in(&guild_thread.parent_id.to_guild_channel(ctx, Some(guild.id)).await.unwrap(), member)
+        },
+        _ => {
+            info!("Mod check failed: Not in guild channel");
+            return Ok(false)
+        },
+    };
     if user_permissions.contains(serenity::Permissions::ADMINISTRATOR) {
+        info!("Mod check succeeded: User has admin permissions");
         return Ok(true);
     }
     let db = &ctx.data().database;
     let server_id = guild.id.get() as i64;
     let Some(modrole) = database::get_modrole(db, server_id).await? else {
+        info!("Mod check failed: Could not find modrole for server");
         return Ok(false);
     };
     let has_role = member
         .user
         .has_role(ctx.http(), guild.id, serenity::RoleId::from(modrole as u64))
         .await?;
-    Ok(has_role)
+    if has_role {
+        info!("Mod check succeeded: user has mod role");
+        Ok(true)
+    } else {
+        info!("Mod check failed: User does not have modrole");
+        Ok(false)
+    }
 }
 
 pub async fn is_mod_interaction(

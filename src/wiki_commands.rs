@@ -62,47 +62,80 @@ impl From<url::ParseError> for WikiError {
     }
 }
 
-struct NodeWrap<'a> {
-    n: &'a parse_wiki_text::Node<'a>,
+struct Metadata<'a> {
+    current_page: &'a str,
+    displaytitle: Option<String>,
+    infobox: Option<String>,
+    thumbnail: Option<String>,
+    length_goal: usize,
+    length_goal_met: bool,
 }
 
-impl fmt::Display for NodeWrap<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match &self.n {
-            Node::Bold { .. } => write!(f, "**"),
-            Node::BoldItalic { .. } => write!(f, "***"),
+impl<'a> Metadata<'a> {
+    const fn new(current_page: &'a str, length_goal: usize) -> Self {
+        Self {
+            current_page,
+            displaytitle: None,
+            infobox: None,
+            thumbnail: None,
+            length_goal,
+            length_goal_met: false,
+        }
+    }
+}
+
+trait Format {
+    fn format(&self, s: &mut String, meta: &mut Metadata) -> std::fmt::Result;
+}
+
+impl Format for parse_wiki_text::Node<'_> {
+    #[allow(clippy::too_many_lines)]
+    fn format(&self, s: &mut String, meta: &mut Metadata) -> std::fmt::Result {
+        if meta.length_goal_met {
+            return Ok(());
+        }
+        match self {
+            Node::Bold { .. } => write!(s, "**"),
+            Node::BoldItalic { .. } => write!(s, "***"),
             Node::ExternalLink { nodes, .. } => {
-                let node_str = nodes.iter().fold(String::new(), |mut output, node| {
-                    let _ = write!(output, "{}", NodeWrap { n: node });
-                    output
+                let node_str = nodes.iter().fold(String::new(), |mut acc, node| {
+                    let _ = node.format(&mut acc, meta);
+                    acc
                 });
                 match node_str.split_once(' ') {
-                    Some(s) => write!(f, "[{}]({})", s.1, s.0),
-                    None => write!(f, "{node_str}"),
+                    Some((link, mask)) => write!(s, "[{mask}]({link})"),
+                    None => write!(s, "{node_str}"),
                 }
             }
             Node::Heading { level, nodes, .. } => {
-                let node_strs = nodes
-                    .iter()
-                    .map(|node| format!("{}", NodeWrap { n: node }))
-                    .collect::<Vec<String>>();
-                write!(
-                    f,
-                    "\n||HEADING||{} {}\n",
-                    "#".repeat(*level as usize),
-                    node_strs.join(" ")
+                // == Section ==
+                if s.len() >= meta.length_goal {
+                    meta.length_goal_met = true;
+                    return Ok(());
+                }
+                let node_str = nodes.iter().fold(String::new(), |mut acc, node| {
+                    let _ = node.format(&mut acc, meta);
+                    acc
+                });
+                writeln!(
+                    s,
+                    "\n{} {node_str}",
+                    "#".repeat(std::cmp::min(*level, 3) as usize)
                 )
             }
-            Node::HorizontalDivider { .. } => write!(f, "\n---\n"),
-            Node::Italic { .. } => write!(f, "*"),
+            Node::HorizontalDivider { .. } => write!(s, "\n---\n"),
+            Node::Italic { .. } => write!(s, "*"),
             Node::Link { target, text, .. } => {
-                let node_str = text.iter().fold(String::new(), |mut output, node| {
-                    let _ = write!(output, "{}", NodeWrap { n: node });
-                    output
+                let node_str = text.iter().fold(String::new(), |mut acc, node| {
+                    let _ = node.format(&mut acc, meta);
+                    acc
                 });
-                let target_formatted = target.replace(' ', "_");
+                let mut target_formatted = target.replace(' ', "_");
+                if target_formatted.starts_with('#') {
+                    target_formatted = format!("{}{target_formatted}", meta.current_page);
+                }
                 write!(
-                    f,
+                    s,
                     "[{node_str}](https://wiki.factorio.com/{target_formatted})"
                 )
             }
@@ -114,21 +147,21 @@ impl fmt::Display for NodeWrap<'_> {
                         item.nodes
                             .iter()
                             .fold(String::new(), |mut item_output, node| {
-                                let _ = write!(item_output, "{}", NodeWrap { n: node });
+                                let _ = node.format(&mut item_output, meta);
                                 item_output
                             })
                     );
                     node_output
                 });
-                write!(f, "{node_str}")
+                write!(s, "{node_str}")
             }
-            Node::ParagraphBreak { .. } => write!(f, "\n\n"),
+            Node::ParagraphBreak { .. } => write!(s, "\n\n"),
             Node::Preformatted { nodes, .. } => {
-                let node_str = nodes.iter().fold(String::new(), |mut output, node| {
-                    let _ = write!(output, "{}", NodeWrap { n: node });
-                    output
+                let node_str = nodes.iter().fold(String::new(), |mut acc, node| {
+                    let _ = node.format(&mut acc, meta);
+                    acc
                 });
-                writeln!(f, "```{node_str}```")
+                writeln!(s, "```{node_str}```")
             }
             Node::StartTag {
                 name: std::borrow::Cow::Borrowed("code"),
@@ -138,10 +171,10 @@ impl fmt::Display for NodeWrap<'_> {
                 name: std::borrow::Cow::Borrowed("code"),
                 ..
             } => {
-                write!(f, "`")
+                write!(s, "`")
             }
-            Node::Tag { name, nodes, .. } => format_tag(name, nodes, f),
-            Node::Text { value, .. } => write!(f, "{value}"),
+            Node::Tag { name, nodes, .. } => format_tag(name, nodes, s, meta),
+            Node::Text { value, .. } => write!(s, "{value}"),
             Node::UnorderedList { items, .. } => {
                 let node_str = items.iter().fold(String::new(), |mut node_output, item| {
                     let _ = write!(
@@ -150,18 +183,30 @@ impl fmt::Display for NodeWrap<'_> {
                         item.nodes
                             .iter()
                             .fold(String::new(), |mut item_output, node| {
-                                let _ = write!(item_output, "{}", NodeWrap { n: node });
+                                let _ = node.format(&mut item_output, meta);
                                 item_output
                             })
                     );
                     node_output
                 });
-                write!(f, "{node_str}")
+                write!(s, "{node_str}")
             }
             Node::Template {
                 name, parameters, ..
-            } => format_template(name, parameters, f),
-            Node::CharacterEntity { character, .. } => write!(f, "{character}"),
+            } => format_template(name, parameters, s, meta),
+            Node::CharacterEntity { character, .. } => write!(s, "{character}"),
+            Node::Table { rows, .. } => {
+                for row in rows {
+                    for cell in &row.cells {
+                        let node_str = cell.content.iter().fold(String::new(), |mut acc, node| {
+                            let _ = node.format(&mut acc, meta);
+                            acc
+                        });
+                        let _ = writeln!(s, "{node_str}");
+                    }
+                }
+                Ok(())
+            }
             // Node::Parameter { default, end, name, start } => todo!(),
             // Node::Category { end, ordinal, start, target } => todo!(),
             // Node::Comment { end, start } => todo!(),
@@ -169,7 +214,6 @@ impl fmt::Display for NodeWrap<'_> {
             // Node::Image { end, start, target, text } => todo!(),
             // Node::MagicWord { end, start } => todo!(),
             // Node::Redirect { end, target, start } => todo!(),
-            // Node::Table { attributes, captions, end, rows, start } => todo!(),
             _ => Ok(()),
         }
     }
@@ -178,7 +222,8 @@ impl fmt::Display for NodeWrap<'_> {
 fn format_template(
     name: &[Node<'_>],
     parameters: &[parse_wiki_text::Parameter<'_>],
-    f: &mut fmt::Formatter<'_>,
+    s: &mut String,
+    meta: &mut Metadata,
 ) -> Result<(), fmt::Error> {
     match name.first() {
         Some(Node::Text {
@@ -193,7 +238,7 @@ fn format_template(
             };
             // Assumes imagelinks never have a custom caption.
             write!(
-                f,
+                s,
                 "[{value}](https://wiki.factorio.com/{})",
                 value.replace(' ', "_")
             )
@@ -203,16 +248,37 @@ fn format_template(
             ..
         }) => {
             writeln!(
-                f,
+                s,
                 r"_[Space Age](https://wiki.factorio.com/Space\_Age) expansion exclusive feature._"
             )
         }
+        Some(Node::Text {
+            value: "Infobox", ..
+        }) => {
+            for p in parameters {
+                if let Some(nodes) = &p.name
+                    && let Some(Node::Text { value: "image", .. }) = nodes.first()
+                {
+                    let value_str = p.value.iter().fold(String::new(), |mut acc, node| {
+                        let _ = node.format(&mut acc, meta);
+                        acc
+                    });
+                    meta.thumbnail = Some(format!(
+                        "https://wiki.factorio.com/images/{}",
+                        value_str.replace(' ', "_").capitalize()
+                    ));
+                }
+            }
+            Ok(())
+        }
         Some(Node::Text { value, .. }) if value.contains("DISPLAYTITLE") => {
-            write!(
-                f,
-                "DISPLAYTITLE: {}",
-                value.strip_prefix("DISPLAYTITLE:").unwrap()
-            )
+            meta.displaytitle = Some(value.strip_prefix("DISPLAYTITLE:").unwrap().to_string());
+            Ok(())
+        }
+        Some(Node::Text { value, .. }) if value.starts_with(":Infobox:") => {
+            let page = value.strip_prefix(':').map(String::from);
+            meta.infobox = page;
+            Ok(())
         }
         _ => Ok(()),
     }
@@ -221,29 +287,30 @@ fn format_template(
 fn format_tag(
     name: &str,
     nodes: &[Node<'_>],
-    f: &mut fmt::Formatter<'_>,
+    s: &mut String,
+    meta: &mut Metadata,
 ) -> Result<(), fmt::Error> {
     match name {
         "syntaxhighlight" => {
-            let node_str = nodes.iter().fold(String::new(), |mut output, node| {
-                let _ = write!(output, "{}", NodeWrap { n: node });
-                output
+            let node_str = nodes.iter().fold(String::new(), |mut acc, node| {
+                let _ = node.format(&mut acc, meta);
+                acc
             });
-            writeln!(f, "```lua\n{node_str}```")
+            writeln!(s, "```lua\n{node_str}```")
         }
-        "nowiki" => {
-            let node_str = nodes.iter().fold(String::new(), |mut output, node| {
-                let _ = write!(output, "{}", NodeWrap { n: node });
-                output
+        "nowiki" | "onlyinclude" | "includeonly" => {
+            let node_str = nodes.iter().fold(String::new(), |mut acc, node| {
+                let _ = node.format(&mut acc, meta);
+                acc
             });
-            write!(f, "{node_str}")
+            write!(s, "{node_str}")
         }
         _ => {
-            let node_str = nodes.iter().fold(String::new(), |mut output, node| {
-                let _ = write!(output, "{}", NodeWrap { n: node });
-                output
+            let node_str = nodes.iter().fold(String::new(), |mut acc, node| {
+                let _ = node.format(&mut acc, meta);
+                acc
             });
-            write!(f, "TAG {name}: {node_str}")
+            write!(s, "TAG {name}: {node_str}")
         }
     }
 }
@@ -480,50 +547,48 @@ fn get_factorio_wiki_parser_config() -> Configuration {
 
 pub async fn get_wiki_page(search_result: &str) -> Result<CreateEmbed<'static>, WikiError> {
     let article = get_mediawiki_page(search_result).await?;
+    let meta = &mut Metadata::new(search_result, 500);
 
     let parsed_text = get_factorio_wiki_parser_config()
         .parse(&article.wikitext)
         .nodes
         .iter()
-        .fold(String::new(), |mut output, n| {
-            let _ = write!(output, "{}", NodeWrap { n });
+        .fold(String::new(), |mut output, node| {
+            let _ = node.format(&mut output, meta);
             output
         });
 
+    if let Some(infobox_page) = &meta.infobox {
+        meta.length_goal_met = false;
+        let infobox = get_mediawiki_page(infobox_page).await?;
+
+        // Parsing to update metadata table
+        let _infobox_parsed = get_factorio_wiki_parser_config()
+            .parse(&infobox.wikitext)
+            .nodes
+            .iter()
+            .fold(String::new(), |mut output, node| {
+                let _ = node.format(&mut output, meta);
+                output
+            });
+    }
+
+    let thumbnail_url = meta.thumbnail.clone().unwrap_or_default();
     let formatted_text = parsed_text.trim().replace("\n\n", "\n");
-    let (title, sections) = if formatted_text.starts_with("DISPLAYTITLE: ") {
-        let (mut title, mut body) = formatted_text.split_once('\n').unwrap();
-        title = title.strip_prefix("DISPLAYTITLE: ").unwrap();
-        body = body.trim_start_matches('\n');
-        (
-            title.to_string(),
-            body.split("||HEADING||").collect::<Vec<&str>>(),
-        )
-    } else {
-        (
-            article.title,
-            formatted_text.split("||HEADING||").collect::<Vec<&str>>(),
-        )
+
+    let displaytitle = match meta.displaytitle {
+        Some(ref t) => t.to_owned(),
+        None => article.title.clone(),
     };
 
-    let formatted_text = match sections.len() {
-        0 => String::new(),
-        1 => sections[0].to_owned(),
-        _ => {
-            if sections[0].len() < 100 {
-                sections[0].to_owned() + sections[1]
-            } else {
-                sections[0].to_owned()
-            }
-        }
-    };
     let embed = CreateEmbed::new()
-        .title(title.truncate_for_embed(256))
+        .title(displaytitle.truncate_for_embed(256))
         .url(format!(
             "https://wiki.factorio.com/{}",
-            title.replace(' ', "_")
+            article.title.replace(' ', "_")
         ))
         .description(formatted_text.truncate_for_embed(2048))
+        .thumbnail(thumbnail_url, None)
         .color(Colour::ORANGE);
     Ok(embed)
 }

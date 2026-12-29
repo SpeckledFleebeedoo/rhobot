@@ -281,9 +281,7 @@ pub async fn on_react_added(
         }
     }
 
-    reacted_message
-        .delete(&ctx.http)
-        .await?;
+    reacted_message.delete(&ctx.http).await?;
     Ok(())
 }
 

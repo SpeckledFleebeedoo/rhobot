@@ -192,18 +192,12 @@ pub fn resolve_internal_links(data: &Data, s: &str) -> String {
     let captures = link_regex
         .captures_iter(s)
         .map(|caps| ReMatch {
-            full: caps
-                .get(0)
-                .map_or_default(|f| f.as_str().to_owned()),
+            full: caps.get(0).map_or_default(|f| f.as_str().to_owned()),
             linktext: caps
                 .name("linktext")
                 .map_or_default(|f| f.as_str().to_owned()),
-            category: caps
-                .name("cat")
-                .map_or_default(|f| f.as_str().to_owned()),
-            page: caps
-                .name("page")
-                .map_or_default(|f| f.as_str().to_owned()),
+            category: caps.name("cat").map_or_default(|f| f.as_str().to_owned()),
+            page: caps.name("page").map_or_default(|f| f.as_str().to_owned()),
             property: caps.name("property").map(|f| f.as_str().to_owned()),
         })
         .collect::<Vec<ReMatch>>();

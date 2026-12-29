@@ -22,7 +22,7 @@ poise = {git = "https://github.com/serenity-rs/poise/", branch = "serenity-next"
 tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }
 reqwest = { version = "0.13", features = ["json"] }
 serde = { version = "1.0", features = ["derive"] }
-sqlx = { version = "0.9", features = [ "runtime-tokio", "tls-rustls", "sqlite" ] } #0.9.0 is broken, wait for 0.9.1
+sqlx = { version = "0.9", features = [ "runtime-tokio", "tls-rustls", "sqlite" ] }
 chrono = "0.4.45"
 rust-fuzzy-search = "0.1.1"
 scraper = "0.29"

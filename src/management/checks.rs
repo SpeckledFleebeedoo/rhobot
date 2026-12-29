@@ -64,7 +64,7 @@ pub async fn is_mod_interaction(
     interaction: &serenity::ComponentInteraction,
     db: &Pool<Sqlite>,
 ) -> bool {
-    let Some(ref member) = interaction.member else {
+    let serenity::InteractionInvoker::Member(ref member) = interaction.invoker else {
         return false;
     };
     let Some(permissions) = member.permissions else {
@@ -80,18 +80,14 @@ pub async fn is_mod_interaction(
     let Ok(Some(modrole)) = database::get_modrole(db, server_id).await else {
         return false;
     };
-    if member
+    member
         .roles
         .contains(&serenity::RoleId::from(modrole.cast_unsigned()))
-    {
-        return true;
-    }
-    false
 }
 
-pub async fn is_owner(ctx: Context<'_>, user: serenity::User) -> Result<bool, ManagementError> {
+pub async fn is_owner(ctx: Context<'_>, user: &serenity::User) -> Result<bool, ManagementError> {
     let Some(owner) = ctx.http().get_current_application_info().await?.owner else {
         return Err(ManagementError::OwnerVerificationFailed)?;
     };
-    Ok(user == owner)
+    Ok(*user == owner)
 }

@@ -194,20 +194,16 @@ pub fn resolve_internal_links(data: &Data, s: &str) -> String {
         .map(|caps| ReMatch {
             full: caps
                 .get(0)
-                .map(|f| f.as_str().to_owned())
-                .unwrap_or_default(),
+                .map_or_default(|f| f.as_str().to_owned()),
             linktext: caps
                 .name("linktext")
-                .map(|f| f.as_str().to_owned())
-                .unwrap_or_default(),
+                .map_or_default(|f| f.as_str().to_owned()),
             category: caps
                 .name("cat")
-                .map(|f| f.as_str().to_owned())
-                .unwrap_or_default(),
+                .map_or_default(|f| f.as_str().to_owned()),
             page: caps
                 .name("page")
-                .map(|f| f.as_str().to_owned())
-                .unwrap_or_default(),
+                .map_or_default(|f| f.as_str().to_owned()),
             property: caps.name("property").map(|f| f.as_str().to_owned()),
         })
         .collect::<Vec<ReMatch>>();

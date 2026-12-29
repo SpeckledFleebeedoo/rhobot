@@ -228,7 +228,7 @@ pub async fn on_message_edit(
 
     // No command present in message anymore -> delete response
     let bot_message = bot_message_info.get_message(&ctx).await?;
-    bot_message.delete(&ctx.http, None).await?;
+    bot_message.delete(&ctx.http).await?;
     data.inline_command_log.remove(&msg.id);
 
     Ok(())
@@ -246,7 +246,7 @@ pub async fn on_message_delete(
     let message_id = entry.message_id;
     drop(entry); // Drop dashmap guard before awaiting
     let message = channel_id.message(&ctx, message_id).await?;
-    message.delete(&ctx.http, None).await?;
+    message.delete(&ctx.http).await?;
     data.inline_command_log.remove(deleted_message_id);
 
     Ok(())
@@ -282,10 +282,7 @@ pub async fn on_react_added(
     }
 
     reacted_message
-        .delete(
-            &ctx.http,
-            Some("Cleaning up own message in response to ❌ react"),
-        )
+        .delete(&ctx.http)
         .await?;
     Ok(())
 }

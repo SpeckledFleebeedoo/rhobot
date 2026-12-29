@@ -60,9 +60,9 @@ pub struct Data {
 #[tokio::main]
 async fn main() {
     let _log_guard = logging::init_logging();
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
-        .expect("Failed to install ring as rustls provider");
+        .expect("Failed to install aws_lc_rs as rustls provider");
     dotenv().ok();
 
     // Initialize sqlx database

@@ -659,7 +659,7 @@ pub async fn drop_faqs(ctx: Context<'_>) -> Result<(), Error> {
         return Ok(());
     };
 
-    if checks::is_owner(ctx, response.user)
+    if checks::is_owner(ctx, response.user())
         .await
         .map_err(FaqError::from)?
     {
